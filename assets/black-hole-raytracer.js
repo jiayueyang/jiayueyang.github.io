@@ -1,11 +1,12 @@
-/* Opaque equatorial disk, circular geodesics outside the Schwarzschild ISCO.
+/* Schwarzschild ray geometry with an illustrative emitting layer inside the ISCO.
+ * The circular silhouette is composed in the image plane for this homepage.
  * Radii are in GM/c². The ray geometry is static; only the emitting gas evolves.
  * Geometry: Luminet (1979), https://articles.adsabs.harvard.edu/pdf/1979A%26A....75..228L
  */
 (function (global) {
   "use strict";
 
-  const innerRadius = 6;
+  const innerRadius = 2;
   const outerRadius = 26;
   const fieldWidth = 60;
   const inclination = 78 * Math.PI / 180;
@@ -58,6 +59,7 @@
   function makeTransferMap(width, height) {
     const { values, stride, rowAt } = makeOrbits();
     const map = new Uint8Array(width * height * 4);
+    const behind = new Uint8Array(map.length);
     const si = Math.sin(inclination), ci = Math.cos(inclination);
     const cosRoll = Math.cos(roll), sinRoll = Math.sin(roll);
     const scale = fieldWidth / width;
@@ -70,8 +72,7 @@
         const b = Math.sqrt(screenX * screenX + screenY * screenY);
         if (b > maxImpact) continue;
         const offset = (y * width + x) * 4;
-        map[offset + 3] = b < criticalImpact ? 128 : 0;
-        if (b === 0) continue;
+        if (b < criticalImpact - scale) continue;
         const diskX = screenX * cosRoll + screenY * sinRoll;
         const diskY = screenY * cosRoll - screenX * sinRoll;
         const phi = Math.atan2(ci, -si * diskY / b);
@@ -81,11 +82,17 @@
         const f = angle - Math.floor(angle);
         // Follow each ray from the observer, including rays that eventually
         // enter the horizon. Its first intersection inside the disk is visible.
+        let layer = map;
         for (let order = 0; order < crossings; order++, idx += stepsPerHalfOrbit) {
           const u0 = values[idx] * (1 - f) + values[idx + 1] * f;
           const u1 = values[idx + stride] * (1 - f) + values[idx + stride + 1] * f;
           const u = u0 * (1 - t) + u1 * t;
-          if (u < 1 / outerRadius || u > 1 / innerRadius) continue;
+          if (u < 1 / outerRadius || u >= 1 / innerRadius) continue;
+          // The radial momentum points outward toward the observer on the incoming leg
+          // of the backwards ray. Store its sign for the inner gas redshift.
+          const du = (values[idx + 1] - values[idx]) * (1 - t)
+                   + (values[idx + stride + 1] - values[idx + stride]) * t;
+          layer[offset + 3] = du >= 0 ? 128 : 0;
           const sinPhi = Math.sin(phi);
           const nx = sinPhi * diskX / b;
           const ny = -si * Math.cos(phi) + ci * sinPhi * diskY / b;
@@ -93,28 +100,32 @@
           // Two 12-bit fields fit in RGB8. A zero radial code means no emitter.
           const rCode = 1 + Math.round((1 / u - innerRadius) / (outerRadius - innerRadius) * 4094);
           const aCode = Math.round(azi * 4095);
-          map[offset] = rCode >> 4;
-          map[offset + 1] = ((rCode & 15) << 4) | (aCode >> 8);
-          map[offset + 2] = aCode & 255;
-          break;
+          layer[offset] = rCode >> 4;
+          layer[offset + 1] = ((rCode & 15) << 4) | (aCode >> 8);
+          layer[offset + 2] = aCode & 255;
+          // The outer, translucent lip can reveal a second image of the disk.
+          if (layer === behind || 1 / u <= 21) break;
+          layer = behind;
         }
       }
     }
     // Compress each disk sample's radial footprint in the low seven alpha bits.
     // The footprint filters unresolved gas structure in the narrow returning image.
-    function radiusAt(offset) {
-      const code = map[offset] * 16 + (map[offset + 1] >> 4);
+    function radiusAt(layer, offset) {
+      const code = layer[offset] * 16 + (layer[offset + 1] >> 4);
       return code ? innerRadius + (code - 1) * (outerRadius - innerRadius) / 4094 : Infinity;
     }
-    for (let offset = 4 * width; offset < map.length - 4 * width; offset += 4) {
-      const r = radiusAt(offset);
-      if (r === Infinity) continue;
-      const dx = Math.min(Math.abs(radiusAt(offset + 4) - r), Math.abs(radiusAt(offset - 4) - r));
-      const dy = Math.min(Math.abs(radiusAt(offset + 4 * width) - r), Math.abs(radiusAt(offset - 4 * width) - r));
-      const footprint = Math.min(1, (dx + dy) / r);
-      map[offset + 3] |= Math.round(Math.sqrt(footprint) * 127);
+    for (const layer of [map, behind]) {
+      for (let offset = 4 * width; offset < layer.length - 4 * width; offset += 4) {
+        const r = radiusAt(layer, offset);
+        if (r === Infinity) continue;
+        const dx = Math.min(Math.abs(radiusAt(layer, offset + 4) - r), Math.abs(radiusAt(layer, offset - 4) - r));
+        const dy = Math.min(Math.abs(radiusAt(layer, offset + 4 * width) - r), Math.abs(radiusAt(layer, offset - 4 * width) - r));
+        const footprint = Math.min(1, (dx + dy) / r);
+        layer[offset + 3] |= Math.round(Math.sqrt(footprint) * 127);
+      }
     }
-    return map;
+    return { map, behind };
   }
 
   const vertex = `
@@ -127,7 +138,7 @@
   const scene = `
     precision highp float;
     varying highp vec2 uv;
-    uniform sampler2D transfer;
+    uniform sampler2D transfer, backTransfer;
     uniform float time, spin;
 // Smooth value noise in the rest frame of the emitting gas.
 float gasHash(vec2 p) {
@@ -170,9 +181,10 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
   float gas = exp2(2.0 * broad + 1.40 * medium + 1.06 * narrow + 0.58 * fine
                  + 0.52 * (filament - 0.42) * resolved);
 
-  // Newtonian zero-torque thin-disk flux normalized at its maximum outside 6M.
+  // Continue the emitting material smoothly through the ISCO for the illustration.
   // Display the shifted effective temperature as ember, copper and warm white.
-  float flux = 17.65 * x * x * x * max(0.0, 1.0 - sqrt(x));
+  float flux = 17.65 * x * x * x * max(0.0, 1.0 - sqrt(x))
+             + 0.72 * exp(-0.45 * max(r - 6.0, 0.0));
   float temperature = g * pow(max(0.0001, flux * gas), 0.25);
   vec3 color = mix(vec3(0.90, 0.048, 0.009), vec3(1.0, 0.27, 0.044),
                    smoothstep(0.42, 0.94, temperature));
@@ -180,27 +192,45 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
   float g2 = g * g;
   return color * (1.85 * flux * gas * g2 * g2);
 }
-    void main() {
-      vec2 pos = vec2(spin < 0. ? 1. - uv.x : uv.x, uv.y);
-      vec4 data = floor(texture2D(transfer, pos) * 255. + .5);
+    vec4 diskLayer(vec4 packedData, vec2 screen) {
+      vec4 data = floor(packedData * 255. + .5);
       float rCode = 16. * data.r + floor(data.g / 16.);
-      float captured = step(128., data.a);
+      float radialSign = data.a >= 128. ? 1. : -1.;
       float footprint = mod(data.a, 128.) / 127.;
       footprint *= footprint;
       if (rCode < .5) {
-        gl_FragColor = vec4(0., 0., 0., captured);
-        return;
+        return vec4(0.);
       }
-      float r = 6. + (rCode - 1.) * (20. / 4094.);
+      float r = 2. + (rCode - 1.) * (24. / 4094.);
       float azimuth = (mod(data.g, 16.) * 256. + data.b) * (6.2831853 / 4095.);
-      vec2 screen = (pos - .5) * vec2(60., 60. * 3.4 / 5.6);
       float x = dot(screen, vec2(0.9961947, 0.0871557));
       // g=1/[u^t(1-Ωλ)], with Ω=r^(-3/2) and λ=-x sin(i).
-      float g = sqrt(1. - 3. / r) / (1. + 0.9781476 * x / (r * sqrt(r)));
+      float lambda = -0.9781476 * x;
+      float g;
+      if (r >= 6.) {
+        g = sqrt(1. - 3. / r) / (1. - lambda / (r * sqrt(r)));
+      } else {
+        // Equatorial plunge with E=sqrt(8/9) and L=sqrt(12) from the 6M orbit.
+        float f = 1. - 2. / r;
+        float ur = -pow(6. / r - 1., 1.5) / 3.;
+        float kr = radialSign * sqrt(max(0., 1. - dot(screen, screen) * f / (r*r)));
+        g = f / (sqrt(8./9.) - lambda * sqrt(12.) * f / (r*r) - kr * ur);
+      }
       vec3 radiance = diskEmission(r, azimuth, g, time, footprint);
       float edge = 1. - smoothstep(21., 26., r);
       vec3 linear = 1. - exp(-radiance * 0.88);
-      gl_FragColor = vec4(linear * edge, mix(captured, 1., edge));
+      return vec4(linear * edge, edge);
+    }
+    void main() {
+      vec2 pos = vec2(spin < 0. ? 1. - uv.x : uv.x, uv.y);
+      vec2 screen = (pos - .5) * vec2(60., 60. * 3.4 / 5.6);
+      vec4 sampleFront = texture2D(transfer, pos);
+      vec4 front = diskLayer(sampleFront, screen);
+      if (front.a < 1. && sampleFront.r > 0.) {
+        vec4 back = diskLayer(texture2D(backTransfer, pos), screen);
+        front += (1. - front.a) * back;
+      }
+      gl_FragColor = front;
     }`;
 
   const blur = `
@@ -221,6 +251,7 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
     precision mediump float;
     varying highp vec2 uv;
     uniform sampler2D source, halo;
+    uniform vec2 imageSize;
     vec3 toSRGB(vec3 v) {
       return mix(v * 12.92, 1.055 * pow(max(v, 0.), vec3(1. / 2.4)) - .055,
                  step(vec3(.0031308), v));
@@ -233,7 +264,13 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
       // Premultiplied display RGB and the least extra coverage needed for
       // optical bloom over the page's star field.
       float a = max(base.a, max(rgb.r, max(rgb.g, rgb.b)));
-      gl_FragColor = vec4(min(rgb, vec3(1.)), min(a, 1.));
+      // A circular, opaque silhouette goes on after bloom. Measure both axes
+      // in pixels so wide canvases and mobile sprites preserve the same circle.
+      float pixelScale = 60. / imageSize.x;
+      float impact = length((uv - .5) * imageSize) * pixelScale;
+      float outside = smoothstep(sqrt(27.) - .5 * pixelScale,
+                                 sqrt(27.) + .5 * pixelScale, impact);
+      gl_FragColor = vec4(min(rgb, vec3(1.)) * outside, mix(1., min(a, 1.), outside));
     }`;
 
   function makeProgram(gl, fragment) {
@@ -298,7 +335,9 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
       }
       return { tex, fb, w, h };
     }
-    const transfer = texture(width, height, makeTransferMap(width, height), gl.NEAREST);
+    const { map, behind } = makeTransferMap(width, height);
+    const transfer = texture(width, height, map, gl.NEAREST);
+    const backTransfer = texture(width, height, behind, gl.NEAREST);
     const disk = target(width, height);
     const smallW = Math.ceil(width / 4), smallH = Math.ceil(height / 4);
     const horizontal = target(smallW, smallH), glow = target(smallW, smallH);
@@ -306,8 +345,11 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
     const clock = gl.getUniformLocation(geometry, "time");
     const sense = gl.getUniformLocation(geometry, "spin");
     const step = gl.getUniformLocation(gaussian, "stepUV");
+    gl.useProgram(geometry);
+    gl.uniform1i(gl.getUniformLocation(geometry, "backTransfer"), 1);
     gl.useProgram(display);
     gl.uniform1i(gl.getUniformLocation(display, "halo"), 1);
+    gl.uniform2f(gl.getUniformLocation(display, "imageSize"), width, height);
     function pass(program, output, input) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, output.fb);
       gl.viewport(0, 0, output.w, output.h);
@@ -324,6 +366,8 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
         last = time;
         lastSpin = spin;
         pass(geometry, disk, transfer);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, backTransfer);
         gl.uniform1f(clock, time);
         gl.uniform1f(sense, spin);
         gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -81,8 +81,16 @@
     }
     #bh-sprite canvas{display:block; width:100%; height:100%}
     #bh-sprite canvas[hidden]{display:none}
-    #bh-sprite[data-mode="fallback"]{background-image:url("assets/black-hole-fallback.webp")}
-    #bh-sprite[data-mode="still"]{background-image:url("assets/black-hole-still.webp")}
+    #bh-sprite[data-mode="still"], #bh-sprite[data-mode="fallback"]{
+      background-image:url("assets/black-hole-still.webp");
+    }
+    #bh-sprite.film-ready[data-mode="fallback"]{background-image:url("assets/black-hole-fallback.webp")}
+    /* Match the live shadow diameter (2 sqrt(27) / 60 of the sprite width).
+       This keeps bright neighboring gas from bleeding into the compressed movie's black pixels. */
+    #bh-sprite.film-ready[data-mode="fallback"]::after{
+      content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+      width:17.320508%; aspect-ratio:1; border-radius:50%; background:#000;
+    }
     #bh-sprite[data-mirrored]:not([data-mode="live"]){transform:translate(-50%,-50%) scaleX(-1)}
 
     #home .content{position:relative; z-index:4; animation:fadeInUp .9s ease-out both}
@@ -322,7 +330,7 @@
       if(!starCanvas || !sprite) return;
 
       const sctx = starCanvas.getContext('2d');
-      let tracer; // undefined until the first time a visitor opens the black hole
+      let tracer, fallbackFilm; // loaded on the first use of each rendering path
 
       let stars=[], meteors=[], particles=[];
       let lastRAF = performance.now(), lastScrollY = window.scrollY;
@@ -629,10 +637,8 @@
         if(motion.matches){
           if(sprite.dataset.mode!=='still') sprite.dataset.mode='still';
           if(tracer) tracer.canvas.hidden=true;
-          sprite.style.opacity='1';
           return;
         }
-        sprite.style.opacity=String(Math.max(0,Math.min(1,age/550,(BH.life-age)/900)));
         try{
           if(tracer===undefined){
             tracer=window.createBlackHoleRaytracer?.({mobile:isMobile}) || null;
@@ -650,6 +656,11 @@
           tracer=null;
         }
         if(sprite.dataset.mode!=='fallback') sprite.dataset.mode='fallback';
+        if(!fallbackFilm){
+          fallbackFilm=new Image();
+          fallbackFilm.onload=()=>sprite.classList.add('film-ready');
+          fallbackFilm.src='assets/black-hole-fallback.webp';
+        }
       }
 
       function spawnBH(x,y,force=false){
