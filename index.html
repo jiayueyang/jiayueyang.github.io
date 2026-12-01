@@ -82,9 +82,9 @@
     #bh-sprite canvas{display:block; width:100%; height:100%}
     #bh-sprite canvas[hidden]{display:none}
     #bh-sprite[data-mode="still"], #bh-sprite[data-mode="fallback"]{
-      background-image:url("assets/black-hole-still.webp");
+      background-image:url("assets/black-hole-still.webp?v=01c78fc466");
     }
-    #bh-sprite.film-ready[data-mode="fallback"]{background-image:url("assets/black-hole-fallback.webp")}
+    #bh-sprite.film-ready[data-mode="fallback"]{background-image:url("assets/black-hole-fallback.webp?v=01c78fc466")}
     #bh-sprite[data-mirrored]:not([data-mode="live"]){transform:translate(-50%,-50%) scaleX(-1)}
 
     #home .content{position:relative; z-index:4; animation:fadeInUp .9s ease-out both}
@@ -293,7 +293,7 @@
 /* ===================== VISITS WIDGET: END (CSS) ===================== */
   </style>
 
-  <script src="assets/black-hole-raytracer.js"></script>
+  <script src="assets/black-hole-raytracer.js?v=01c78fc466"></script>
   <script>
     /* ---------- Language Toggle ---------- */
     function toggleLanguage(lang){
@@ -655,7 +655,7 @@
         if(!fallbackFilm){
           fallbackFilm=new Image();
           fallbackFilm.onload=()=>sprite.classList.add('film-ready');
-          fallbackFilm.src='assets/black-hole-fallback.webp';
+          fallbackFilm.src='assets/black-hole-fallback.webp?v=01c78fc466';
         }
       }
 
@@ -809,8 +809,15 @@
       }
       document.addEventListener('visibilitychange',syncMotion);
       motion.addEventListener('change',syncMotion);
+      function openLinkedBlackHole(){
+        if(location.hash!=='#black-hole') return;
+        document.getElementById('home').scrollIntoView({behavior:'instant'});
+        spawnBH(starCanvas.clientWidth/2,starCanvas.clientHeight*.4,true);
+      }
+      window.addEventListener('hashchange',openLinkedBlackHole);
       resizeAll();
       syncMotion();
+      openLinkedBlackHole();
     }
 
     /* Refresh publication counts and citations from INSPIRE's official read-only API.

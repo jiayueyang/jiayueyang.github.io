@@ -150,10 +150,22 @@ float gasNoise(vec2 p) {
              mix(gasHash(cell + vec2(0.0, 1.0)), gasHash(cell + vec2(1.0)), f.x), f.y);
 }
 
+const float ISCO_ANGULAR_SPEED = 1.48;
+
+// A local gas overdensity carries a bright crest and a trailing underdense wake.
+// Each has the circular orbital frequency at its guiding radius (in log(r/6M)).
+float orbitingKnot(float h, float azimuth, float time, float center, float startAngle) {
+  float dr = (h - center) / 0.15;
+  float angle = azimuth - startAngle - time * ISCO_ANGULAR_SPEED * exp(-1.5 * center) + 0.19 * dr;
+  float crest = exp(-0.52 * dr * dr - 8.5 * (1.0 - cos(angle)));
+  float wake = exp(-0.37 * dr * dr - 3.6 * (1.0 - cos(angle + 0.68)));
+  return 2.85 * crest - 1.42 * wake;
+}
+
 vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) {
   float x = 6.0 / r;
   float h = log(r / 6.0);
-  float omega = 0.59 * x * sqrt(x);
+  float omega = ISCO_ANGULAR_SPEED * x * sqrt(x);
   float phase = azimuth - time * omega;
   vec2 orbit = vec2(cos(phase), sin(phase));
   float flow = gasNoise(2.1 * orbit + vec2(2.7 * h, 9.3));
@@ -173,7 +185,14 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
   broad *= 1.0 - smoothstep(1.0, 3.1, 18.9 * width);
   strands *= 1.0 - smoothstep(1.0, 3.1, 48.0 * width);
   threads *= 1.0 - smoothstep(0.8, 3.1, 103.0 * width);
-  float gas = exp2((0.61 * broad + 0.82 * strands) * (1.0 - 0.63 * wideLane)
+  float knots = orbitingKnot(h, azimuth, time, 0.26, -2.12)
+              + orbitingKnot(h, azimuth, time, 0.68, 1.05)
+              + orbitingKnot(h, azimuth, time, 0.93, -1.91)
+              + orbitingKnot(h, azimuth, time, 1.19, 2.93);
+  // Larger inhomogeneities shear through the long radial filaments.
+  float streams = 0.68 * sin(2.0 * phase + 5.8 * h + 1.35 * flow)
+                + 0.34 * sin(3.0 * phase - 7.1 * h + 0.90 * eddy);
+  float gas = exp2(knots + streams + (0.61 * broad + 0.82 * strands) * (1.0 - 0.63 * wideLane)
                  + (0.38 + 0.29 * drift) * threads + 0.66 * (drift - 0.5)
                  + 0.79 * (flow - 0.5) + 0.41 * (eddy - 0.5)
                  + 1.28 * wideLane - 1.70 * darkLane);
