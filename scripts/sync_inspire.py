@@ -106,10 +106,9 @@ def refresh() -> None:
         if paper.get("id"):
             by_record[str(paper["id"])] = paper
 
-    matched = 0
+    card_records: dict[str, list[str | None]] = {"zh": [], "en": []}
 
     def rewrite_card(match: re.Match[str]) -> str:
-        nonlocal matched
         card = match.group(0)
         doi = re.search(r'https://doi\.org/([^"]+)', card)
         arxiv = re.search(r'https://arxiv\.org/abs/(\d{4}\.\d{4,5})', card)
@@ -119,11 +118,11 @@ def refresh() -> None:
             or (by_arxiv.get(arxiv.group(1)) if arxiv else None)
             or (by_record.get(record.group(1)) if record else None)
         )
+        chinese = "INSPIRE 引用:" in card
+        card_records["zh" if chinese else "en"].append(str(paper["id"]) if paper else None)
         if paper is None:
             return card
-        matched += 1
         number = int((paper.get("metadata") or {}).get("citation_count") or 0)
-        chinese = "INSPIRE 引用:" in card
         label = f"INSPIRE 引用: {number} · 更新于 {date}" if chinese else f"INSPIRE citations: {number} · Updated {date}"
         changed, n = re.subn(
             r'(<p class="pub-metrics">)INSPIRE (?:引用|citations):.*?(</p>)',
@@ -139,7 +138,8 @@ def refresh() -> None:
     modified, cards = re.subn(
         r'<div class="publication">.*?</div>', rewrite_card, modified, flags=re.DOTALL
     )
-    if cards != 26 or matched < 16:
+    matched = sum(record is not None for records in card_records.values() for record in records)
+    if card_records["en"] != card_records["zh"] or matched < 16:
         raise ValueError(f"Unexpected publication matching: cards={cards}, matched={matched}")
     if modified != html:
         PAGE.write_bytes(modified.encode("utf-8"))

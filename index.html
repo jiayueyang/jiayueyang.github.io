@@ -113,6 +113,13 @@
       backdrop-filter: blur(10px); border-radius:20px; box-shadow: var(--shadow);
       scroll-margin-top:120px; position:relative; overflow:hidden; transition:.3s;
     }
+    section.container{
+      margin-block:clamp(1.5rem,3vw,2.75rem);
+      border-top:3px solid var(--accent-a);
+    }
+    section.container :is(.en,.zh) > h3 ~ h3{
+      margin-top:1.75rem; padding-top:1rem; border-top:1px solid #d7cced;
+    }
     section::before{
       content:''; position:absolute; top:0; left:-100%; width:100%; height:3px;
       background:linear-gradient(90deg, transparent, var(--accent-a), transparent); transition:left .5s;
@@ -124,9 +131,16 @@
     h4{font-size:1.1rem; color:#555; margin:14px 0 8px}
 
     .publication, .award, .research-item, .contact-card, .stat-card{border-radius:16px; transition:.25s}
-    .publication{background: linear-gradient(135deg, #f5f7fa, #c3cfe2); padding:16px; margin:12px 0; border-left:5px solid var(--accent-a)}
+    .publication{
+      margin:clamp(1rem,2vw,1.5rem) 0; padding:clamp(1rem,2vw,1.5rem);
+      background:linear-gradient(130deg,#fdfcff,#f1edf9);
+      border:1px solid #c8bbdd; border-left:4px solid #8866b7; overflow-wrap:anywhere;
+    }
+    .publication h4{margin:0 0 .65rem; color:var(--accent-ink); line-height:1.45}
+    .publication p{margin:.55rem 0}
+    .publication p:last-child{margin-bottom:0}
     .pub-metrics{font-size:.92rem; color:#4c3b7f; font-weight:700}
-    .publication:hover{transform: translateX(8px); box-shadow:0 6px 20px rgba(103,83,144,.15)}
+    .publication:hover,.publication:focus-within{border-color:#9478ba; box-shadow:0 4px 14px rgba(88,61,126,.12)}
     .award{background: linear-gradient(135deg, #ffeaa7, #fab1a0); padding:14px; margin:10px 0; border-left:4px solid #e17055}
     .award:hover{transform:scale(1.015)}
     .research-item{background: linear-gradient(135deg, #a8e6cf, #88d8a3); padding:18px; margin:16px 0; border-left:5px solid #00b894}
@@ -1210,6 +1224,14 @@
     <p class="pub-metrics">INSPIRE: <span data-inspire-stat="records">14</span> 条记录 · <span data-inspire-stat="citations">149</span> 次引用 <span class="metric-asof" data-inspire-date>（INSPIRE 更新于 2026-12-01）</span></p>
 
 <div class="publication">
+  <h4>Boundary spectroscopy of hidden near-horizon reflection</h4>
+  <p>Chen, Y., <strong>Yang, J.</strong>, Zhong, Z., Mann, R. B., Jiang, J., Zhang, M.
+    <time datetime="2026-11-23">2026 年 11 月 23 日</time> · arXiv: <a href="https://arxiv.org/abs/2611.30092" target="_blank" rel="noopener noreferrer">2611.30092</a> · INSPIRE: <a href="https://inspirehep.net/literature/3232405" target="_blank" rel="noopener noreferrer">3232405</a></p>
+  <p class="pub-metrics">INSPIRE 引用: 0 · 更新于 2026-12-01</p>
+  <p>在旋转 BTZ 黑洞外部，标量场的边界响应可以同时测出近视界反射壁的位置和阻抗。</p>
+</div>
+
+<div class="publication">
   <h4>Analytic detector responses and entanglement in constant-curvature spacetimes</h4>
   <p>Bhattacharya, D., <strong>Yang, J.</strong>, Zhang, M., Mann, R. B. (2026).
     arXiv: <a href="https://arxiv.org/abs/2609.29992" target="_blank" rel="noopener noreferrer">2609.29992</a></p>
@@ -1230,27 +1252,27 @@
   <h4> Probing holographic conformal field theories 🎤<a href="https://pirsa.org/26040137" target="_blank"> Talk</a>  🔗<a href="pdf/2025_Magic_Poster_Jiayue_Yang_QNC (1).pdf" target="_blank"> Poster</a>  📑<a href="pdf/Jiayue_Yang_Magic.pdf" target="_blank"> Slides</a>
   </h4>
   <p>Zhang, M., <strong>Yang, J.</strong>,  Bhattacharya, D., Mann, R. B.
-   arXiv: <a href="https://arxiv.org/abs/2602.07895" target="_blank" rel="noopener">arxiv: 2602.07895</a>
+   arXiv: <a href="https://arxiv.org/abs/2602.07895" target="_blank" rel="noopener">2602.07895</a>
   </p>
   <p class="pub-metrics">INSPIRE 引用: 5 · 更新于 2026-12-01</p>
-  <p>我们提出了一种通过量子信息资源检验全息原理的可行方法。</p>
+  <p>我们发现，边界三能级探测器获得的量子魔性可以区分体内标量场的边界条件，而退激发谱可以追踪双迹变形引起的重整化群流。</p>
 </div>
 
 <div class="publication">
-  <h4> Analytic Tools for Harvesting Magic Resource in Curved Spacetime 🎤<a href="https://pirsa.org/26040137" target="_blank"> Talk</a>  🔗<a href="pdf/2025_Magic_Poster_Jiayue_Yang_QNC (1).pdf" target="_blank"> Poster</a>  📑<a href="pdf/Jiayue_Yang_Magic.pdf" target="_blank"> Slides</a>
+  <h4> Harvesting magic resource in curved spacetime 🎤<a href="https://pirsa.org/26040137" target="_blank"> Talk</a>  🔗<a href="pdf/2025_Magic_Poster_Jiayue_Yang_QNC (1).pdf" target="_blank"> Poster</a>  📑<a href="pdf/Jiayue_Yang_Magic.pdf" target="_blank"> Slides</a>
   </h4>
   <p><strong>Yang, J.</strong>,  Bhattacharya, D., Zhang, M., Mann, R. B.
-     arXiv: <a href="https://arxiv.org/abs/2508.16466" target="_blank" rel="noopener">arxiv: 2508.16466 </a></p>
+     <em>Communications Physics</em> (2026) · DOI: <a href="https://doi.org/10.1038/s42005-026-02938-4" target="_blank" rel="noopener noreferrer">10.1038/s42005-026-02938-4</a> · arXiv: <a href="https://arxiv.org/abs/2508.16466" target="_blank" rel="noopener noreferrer">2508.16466</a></p>
   <p class="pub-metrics">INSPIRE 引用: 8 · 更新于 2026-12-01</p>
-  <p>我们开发出一套解析级数方法，可用于研究在弯曲时空中的魔力资源收获。</p>
+  <p>我们解析求得三能级探测器在反德西特真空中可提取的量子魔性，并发现时空曲率越强、维数越高，可提取的魔性就越少。</p>
 </div>
 
     
 <div class="publication">
   <h4> Finite-cutoff Holographic Thermodynamics</h4>
- <p>Zhang, M., Tan, W., Lu, M., Bhattacharya. D, <strong>Yang, J.</strong>, Mann, R. B.
-    <em>Phys.Rev.Res.</em> 8 (2026) 1, 013208
-   DOI: <a href="https://doi.org/10.1103/f94c-37sk" target="_blank" rel="noopener">10.1103/f94c-37sk</a>
+ <p>Zhang, M., Tan, W.-D., Lu, M., Bhattacharya, D., <strong>Yang, J.</strong>, Mann, R. B.
+    <em>Phys. Rev. Research</em> 8, 013208 (2026) ·
+   DOI: <a href="https://doi.org/10.1103/f94c-37sk" target="_blank" rel="noopener">10.1103/f94c-37sk</a> · arXiv: <a href="https://arxiv.org/abs/2507.01010" target="_blank" rel="noopener noreferrer">2507.01010</a>
   </p>
   <p class="pub-metrics">INSPIRE 引用: 11 · 更新于 2026-12-01</p>
   <p>在有限截断全息框架下建立热力学体系，将 AdS/CFT 推广到有限径向截断与边界的 T^2 变形 CFT，并给出一致的第一定律与能量定义。</p>
@@ -1267,12 +1289,12 @@
 
     
     <div class="publication">
-      <h4> On Thermodynamics of Charged and Accelerating Black Holes</h4>
+      <h4> Thermodynamics of charged and accelerating black holes</h4>
       <p>Hale, T., Kubizňák, D., Menšíková, J., Mann, R. B., <strong>Yang, J.</strong>.
         <em>Physical Review D</em> 111 (2025) 104004.
         DOI: <a href="https://doi.org/10.1103/PhysRevD.111.104004" target="_blank" rel="noopener">10.1103/PhysRevD.111.104004</a></p>
       <p class="pub-metrics">INSPIRE 引用: 32 · 更新于 2026-12-01</p>
-      <p>关于带电加速 AdS 黑洞热力学的综述，澄清规范化与配分函数等关键问题。</p>
+      <p>我们重新研究带电、缓慢加速的 AdS 黑洞的热力学，并比较两种重整化方法给出的欧几里得作用量。</p>
     </div>
     
     <div class="publication">
@@ -1341,6 +1363,14 @@
     <p class="pub-metrics">INSPIRE: <span data-inspire-stat="records">14</span> records · <span data-inspire-stat="citations">149</span> citations <span class="metric-asof" data-inspire-date>(INSPIRE updated 2026-12-01)</span></p>
 
 <div class="publication">
+  <h4>Boundary spectroscopy of hidden near-horizon reflection</h4>
+  <p>Chen, Y., <strong>Yang, J.</strong>, Zhong, Z., Mann, R. B., Jiang, J., Zhang, M.
+    <time datetime="2026-11-23">23 November 2026</time> · arXiv: <a href="https://arxiv.org/abs/2611.30092" target="_blank" rel="noopener noreferrer">2611.30092</a> · INSPIRE: <a href="https://inspirehep.net/literature/3232405" target="_blank" rel="noopener noreferrer">3232405</a></p>
+  <p class="pub-metrics">INSPIRE citations: 0 · Updated 2026-12-01</p>
+  <p>In a rotating BTZ exterior, the boundary response of a scalar field reveals both the location and the impedance of a reflecting wall near the horizon.</p>
+</div>
+
+<div class="publication">
   <h4>Analytic detector responses and entanglement in constant-curvature spacetimes</h4>
   <p>Bhattacharya, D., <strong>Yang, J.</strong>, Zhang, M., Mann, R. B. (2026).
     arXiv: <a href="https://arxiv.org/abs/2609.29992" target="_blank" rel="noopener noreferrer">2609.29992</a></p>
@@ -1361,28 +1391,28 @@
   <h4> Probing holographic conformal field theories 🎤<a href="https://pirsa.org/26040137" target="_blank"> Talk</a>  🔗<a href="pdf/2025_Magic_Poster_Jiayue_Yang_QNC (1).pdf" target="_blank"> Poster</a>  📑<a href="pdf/Jiayue_Yang_Magic.pdf" target="_blank"> Slides</a>
   </h4>
   <p>Zhang, M., <strong>Yang, J.</strong>,  Bhattacharya, D., Mann, R. B.
-   arXiv: <a href="https://arxiv.org/abs/2602.07895" target="_blank" rel="noopener">arxiv: 2602.07895</a>
+   arXiv: <a href="https://arxiv.org/abs/2602.07895" target="_blank" rel="noopener">2602.07895</a>
   </p>
   <p class="pub-metrics">INSPIRE citations: 5 · Updated 2026-12-01</p>
-  <p>We suggest a viable way of testing the holographic principle through quantum information resources.</p>
+  <p>A boundary qutrit distinguishes the bulk scalar’s boundary conditions through the magic it acquires. Its de-excitation spectrum tracks the flow generated by a double-trace deformation.</p>
 </div>
 
 <div class="publication">
-  <h4> Analytic Tools for Harvesting Magic Resource in Curved Spacetime 🎤<a href="https://pirsa.org/26040137" target="_blank"> Talk</a>  🔗<a href="pdf/2025_Magic_Poster_Jiayue_Yang_QNC (1).pdf" target="_blank"> Poster</a>  📑<a href="pdf/Jiayue_Yang_Magic.pdf" target="_blank"> Slides</a>
+  <h4> Harvesting magic resource in curved spacetime 🎤<a href="https://pirsa.org/26040137" target="_blank"> Talk</a>  🔗<a href="pdf/2025_Magic_Poster_Jiayue_Yang_QNC (1).pdf" target="_blank"> Poster</a>  📑<a href="pdf/Jiayue_Yang_Magic.pdf" target="_blank"> Slides</a>
   </h4>
   <p><strong>Yang, J.</strong>,  Bhattacharya, D., Zhang, M., Mann, R. B.
-     arXiv: <a href="https://arxiv.org/abs/2508.16466" target="_blank" rel="noopener">arxiv: 2508.16466 </a></p>
+     <em>Communications Physics</em> (2026) · DOI: <a href="https://doi.org/10.1038/s42005-026-02938-4" target="_blank" rel="noopener noreferrer">10.1038/s42005-026-02938-4</a> · arXiv: <a href="https://arxiv.org/abs/2508.16466" target="_blank" rel="noopener noreferrer">2508.16466</a></p>
   <p class="pub-metrics">INSPIRE citations: 8 · Updated 2026-12-01</p>
-  <p>We develop analytic tools for analytically investigating the harvesting of non-stabilizerness (magic resources) in anti-de Sitter spacetime of arbitrary dimension. </p>
+  <p>We calculate how much magic a qutrit detector can extract from the anti-de Sitter vacuum and find that stronger curvature and higher dimension both suppress it.</p>
 </div>
 
 
     
 <div class="publication">
   <h4> Finite-cutoff Holographic Thermodynamics</h4>
-  <p>Zhang, M., Tan, W., Lu, M., Bhattacharya. D, <strong>Yang, J.</strong>, Mann, R. B.
-       <em>Phys.Rev.Res.</em> 8 (2026) 1, 013208
-   DOI: <a href="https://doi.org/10.1103/f94c-37sk" target="_blank" rel="noopener">10.1103/f94c-37sk</a>
+  <p>Zhang, M., Tan, W.-D., Lu, M., Bhattacharya, D., <strong>Yang, J.</strong>, Mann, R. B.
+       <em>Phys. Rev. Research</em> 8, 013208 (2026) ·
+   DOI: <a href="https://doi.org/10.1103/f94c-37sk" target="_blank" rel="noopener">10.1103/f94c-37sk</a> · arXiv: <a href="https://arxiv.org/abs/2507.01010" target="_blank" rel="noopener noreferrer">2507.01010</a>
   </p>
   <p class="pub-metrics">INSPIRE citations: 11 · Updated 2026-12-01</p>
   <p>Develops a framework for holographic thermodynamics in finite-cutoff holography, coupling a finite radial cutoff in AdS to a boundary T^2-deformed CFT and formulating consistent first laws/energetics.</p>
@@ -1399,7 +1429,7 @@
 
 
         <div class="publication">
-      <h4> On Thermodynamics of Charged and Accelerating Black Holes</h4>
+      <h4> Thermodynamics of charged and accelerating black holes</h4>
       <p>Hale, T., Kubizňák, D., Menšíková, J., Mann, R. B., <strong>Yang, J.</strong>.
         <em>Physical Review D</em> 111 (2025) 104004.
         DOI: <a href="https://doi.org/10.1103/PhysRevD.111.104004" target="_blank" rel="noopener">10.1103/PhysRevD.111.104004</a></p>
