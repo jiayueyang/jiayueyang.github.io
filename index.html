@@ -85,12 +85,6 @@
       background-image:url("assets/black-hole-still.webp");
     }
     #bh-sprite.film-ready[data-mode="fallback"]{background-image:url("assets/black-hole-fallback.webp")}
-    /* Match the live shadow diameter (2 sqrt(27) / 60 of the sprite width).
-       This keeps bright neighboring gas from bleeding into the compressed movie's black pixels. */
-    #bh-sprite.film-ready[data-mode="fallback"]::after{
-      content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
-      width:17.320508%; aspect-ratio:1; border-radius:50%; background:#000;
-    }
     #bh-sprite[data-mirrored]:not([data-mode="live"]){transform:translate(-50%,-50%) scaleX(-1)}
 
     #home .content{position:relative; z-index:4; animation:fadeInUp .9s ease-out both}
@@ -608,19 +602,21 @@
       function placeBH(x,y){
         const w=starCanvas.clientWidth, h=starCanvas.clientHeight;
         let width=Math.min(627,w,h*5.6/3.4);
-        if(BH.aboveTitle){
-          const home=document.getElementById('home');
-          const top=home.getBoundingClientRect().top;
-          const skyTop=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom-top);
-          const title=home.querySelector('.content:not(.hidden) h1').getBoundingClientRect();
-          const skyBottom=Math.min(h,title.top-top);
+        const home=document.getElementById('home');
+        const bounds=home.getBoundingClientRect();
+        const intro=home.querySelector('.content:not(.hidden)').getBoundingClientRect();
+        // Keep the rendered disk in clear sky when a click lands beside the introduction.
+        const overlapsIntro=x+width*.48>intro.left-bounds.left && x-width*.48<intro.right-bounds.left
+          && y+width*.19>intro.top-bounds.top && y-width*.23<intro.bottom-bounds.top;
+        if(BH.aboveTitle || overlapsIntro){
+          const skyTop=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom-bounds.top);
+          const skyBottom=Math.min(h,intro.top-bounds.top);
           const gap=skyBottom-skyTop;
           if(gap>0){
-            // Keep the lensed arc and foreground disk clear of both the header and title.
             width=Math.min(width,2.15*gap);
             y=(skyTop+skyBottom)/2+.025*width;
           }
-          x=w*.48;
+          if(BH.aboveTitle) x=w*.48;
         }
         BH.r=width/5.6;
         const halfWidth=2.8*BH.r, halfHeight=1.7*BH.r;

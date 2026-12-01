@@ -1,5 +1,5 @@
 /* Schwarzschild ray geometry with an illustrative emitting layer inside the ISCO.
- * The circular silhouette is composed in the image plane for this homepage.
+ * Photons that encounter the near side of the disk can cross the apparent shadow.
  * Radii are in GM/c². The ray geometry is static; only the emitting gas evolves.
  * Geometry: Luminet (1979), https://articles.adsabs.harvard.edu/pdf/1979A%26A....75..228L
  */
@@ -7,11 +7,9 @@
   "use strict";
 
   const innerRadius = 2;
-  const outerRadius = 26;
+  const outerRadius = 28.5;
   const fieldWidth = 60;
-  const inclination = 78 * Math.PI / 180;
-  const roll = 5 * Math.PI / 180;
-  const criticalImpact = Math.sqrt(27);
+  const inclination = 85 * Math.PI / 180;
   const stepsPerHalfOrbit = 144;
   const crossings = 3;
 
@@ -19,7 +17,7 @@
   // At infinity u=1/r=0, u'=1/b. Integrate u''=3u²-u with RK4 in orbital angle.
   // Resolve the narrow interval near the photon sphere more finely.
   function makeOrbits() {
-    const boundaries = [0, 4.9, 5.4, 27.2];
+    const boundaries = [0, 4.9, 5.4, 30.0];
     const segments = [128, 256, 896];
     const stride = stepsPerHalfOrbit * crossings + 2;
     const values = new Float32Array((1 + segments.reduce((a, b) => a + b, 0)) * stride);
@@ -61,7 +59,6 @@
     const map = new Uint8Array(width * height * 4);
     const behind = new Uint8Array(map.length);
     const si = Math.sin(inclination), ci = Math.cos(inclination);
-    const cosRoll = Math.cos(roll), sinRoll = Math.sin(roll);
     const scale = fieldWidth / width;
     // A tangent ray at the outer disk edge has the largest possible impact.
     const maxImpact = outerRadius / Math.sqrt(1 - 2 / outerRadius);
@@ -72,10 +69,8 @@
         const b = Math.sqrt(screenX * screenX + screenY * screenY);
         if (b > maxImpact) continue;
         const offset = (y * width + x) * 4;
-        if (b < criticalImpact - scale) continue;
-        const diskX = screenX * cosRoll + screenY * sinRoll;
-        const diskY = screenY * cosRoll - screenX * sinRoll;
-        const phi = Math.atan2(ci, -si * diskY / b);
+        if (b === 0) continue;
+        const phi = Math.atan2(ci, -si * screenY / b);
         const angle = phi * stepsPerHalfOrbit / Math.PI;
         const row = rowAt(b), lo = Math.floor(row), t = row - lo;
         let idx = lo * stride + Math.floor(angle);
@@ -94,8 +89,8 @@
                    + (values[idx + stride + 1] - values[idx + stride]) * t;
           layer[offset + 3] = du >= 0 ? 128 : 0;
           const sinPhi = Math.sin(phi);
-          const nx = sinPhi * diskX / b;
-          const ny = -si * Math.cos(phi) + ci * sinPhi * diskY / b;
+          const nx = sinPhi * screenX / b;
+          const ny = -si * Math.cos(phi) + ci * sinPhi * screenY / b;
           const azi = (Math.atan2(ny, nx) / (2 * Math.PI) + 1 + order / 2) % 1;
           // Two 12-bit fields fit in RGB8. A zero radial code means no emitter.
           const rCode = 1 + Math.round((1 / u - innerRadius) / (outerRadius - innerRadius) * 4094);
@@ -104,7 +99,7 @@
           layer[offset + 1] = ((rCode & 15) << 4) | (aCode >> 8);
           layer[offset + 2] = aCode & 255;
           // The outer, translucent lip can reveal a second image of the disk.
-          if (layer === behind || 1 / u <= 21) break;
+          if (layer === behind || 1 / u <= 22) break;
           layer = behind;
         }
       }
@@ -140,7 +135,7 @@
     varying highp vec2 uv;
     uniform sampler2D transfer, backTransfer;
     uniform float time, spin;
-// Smooth value noise in the rest frame of the emitting gas.
+// Smooth variations carried around the orbit keep filaments continuous across the azimuth seam.
 float gasHash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -160,37 +155,42 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
   float h = log(r / 6.0);
   float omega = 0.59 * x * sqrt(x);
   float phase = azimuth - time * omega;
-  // Orbit coordinates wrap continuously. Vortices bend the finer gas filaments.
   vec2 orbit = vec2(cos(phase), sin(phase));
-  float cloud = gasNoise(orbit * (2.0 + 2.8 * h) + vec2(10.3, 6.8));
-  float eddy = gasNoise(orbit * (3.7 + 1.8 * h) + vec2(1.6 * cloud, 4.4 * h));
-  float folds = gasNoise(orbit * 4.1 + vec2(8.0 * h - 1.9 * cloud, 4.3 * h + eddy));
-  float lanes = gasNoise(orbit * 4.8 + vec2(19.0 * h + 1.7 * folds, 5.4 * h - eddy));
-  float wisps = gasNoise(orbit * 6.8 + vec2(36.0 * h + 1.8 * lanes, 11.4 * h + folds));
+  float flow = gasNoise(2.1 * orbit + vec2(2.7 * h, 9.3));
+  float eddy = gasNoise(3.6 * orbit + vec2(3.0 * h + flow, 1.7));
+  float lane = h + 0.16 * (flow - 0.5) + 0.054 * (eddy - 0.5)
+             + 0.012 * sin(3.0 * phase + 7.2 * h);
+  // Image-plane minification averages out fine structure on higher order images.
+  float width = footprint * (1.0 + 0.06 * omega * abs(time));
+  float drift = gasNoise(vec2(7.5 * lane + 2.6, 0.36 * orbit.y + 5.5));
+  float warmOffset = (lane - 0.82) / 0.115;
+  float dimOffset = (lane - 0.62) / 0.050;
+  float wideLane = exp(-warmOffset * warmOffset);
+  float darkLane = exp(-dimOffset * dimOffset);
+  float broad = cos(18.9 * lane + 1.1 * sin(7.4 * lane + 0.35 * orbit.x) + 0.7);
+  float strands = cos(48.0 * lane + 1.15 * sin(14.0 * lane - 0.32 * orbit.y) + 1.45 * drift);
+  float threads = cos(103.0 * lane + 1.9 * sin(20.0 * lane + 0.38 * eddy) + 1.4 * drift);
+  broad *= 1.0 - smoothstep(1.0, 3.1, 18.9 * width);
+  strands *= 1.0 - smoothstep(1.0, 3.1, 48.0 * width);
+  threads *= 1.0 - smoothstep(0.8, 3.1, 103.0 * width);
+  float gas = exp2((0.61 * broad + 0.82 * strands) * (1.0 - 0.63 * wideLane)
+                 + (0.38 + 0.29 * drift) * threads + 0.66 * (drift - 0.5)
+                 + 0.79 * (flow - 0.5) + 0.41 * (eddy - 0.5)
+                 + 1.28 * wideLane - 1.70 * darkLane);
 
-  // Average out detail smaller than a pixel in the highly compressed disk images.
-  float shear = 1.5 * omega * time;
-  float broad = (cloud - 0.5) * (1.0 - smoothstep(0.20, 0.80, (4.0 + 3.0 * shear) * footprint));
-  float medium = (folds - 0.5) * (1.0 - smoothstep(0.20, 0.90, (9.0 + 4.0 * shear) * footprint));
-  float narrow = (lanes - 0.5) * (1.0 - smoothstep(0.16, 0.75, (20.0 + 5.0 * shear) * footprint));
-  float fine = (wisps - 0.5) * (1.0 - smoothstep(0.12, 0.66, (38.0 + 7.0 * shear) * footprint));
-  // Slightly sharper ridges survive on the primary arc, but average away in the narrow underside.
-  float localFilament = mix(lanes, wisps, 0.27);
-  float filament = 1.0 - smoothstep(0.035, 0.20, abs(localFilament - 0.52));
-  float resolved = 1.0 - smoothstep(0.28, 0.93, (18.0 + 2.5 * shear) * footprint);
-  float gas = exp2(2.0 * broad + 1.40 * medium + 1.06 * narrow + 0.58 * fine
-                 + 0.52 * (filament - 0.42) * resolved);
-
-  // Continue the emitting material smoothly through the ISCO for the illustration.
-  // Display the shifted effective temperature as ember, copper and warm white.
+  // Thin-disk flux outside the ISCO and a smooth continuation into the plunge.
   float flux = 17.65 * x * x * x * max(0.0, 1.0 - sqrt(x))
              + 0.72 * exp(-0.45 * max(r - 6.0, 0.0));
-  float temperature = g * pow(max(0.0001, flux * gas), 0.25);
-  vec3 color = mix(vec3(0.90, 0.048, 0.009), vec3(1.0, 0.27, 0.044),
-                   smoothstep(0.42, 0.94, temperature));
-  color = mix(color, vec3(1.0, 0.80, 0.57), smoothstep(0.92, 1.42, temperature));
   float g2 = g * g;
-  return color * (1.85 * flux * gas * g2 * g2);
+  float intensity = 1.69 * flux * gas * g2 * g2;
+  intensity *= 1.0 + 1.72 / (1.0 + 1.65 * intensity);
+  // False color follows observed flux. Red persists at low intensities; only
+  // Doppler-boosted filaments reach amber, yellow and a trace of white.
+  float green = 0.002 + 0.061 * smoothstep(0.42, 2.30, intensity)
+                      + 0.031 * smoothstep(2.4, 7.0, intensity);
+  float blue = 0.0003 + 0.0012 * smoothstep(1.1, 3.5, intensity)
+                      + 0.014 * smoothstep(3.5, 9.0, intensity);
+  return intensity * vec3(1.0, green, blue);
 }
     vec4 diskLayer(vec4 packedData, vec2 screen) {
       vec4 data = floor(packedData * 255. + .5);
@@ -201,11 +201,10 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
       if (rCode < .5) {
         return vec4(0.);
       }
-      float r = 2. + (rCode - 1.) * (24. / 4094.);
+      float r = ${innerRadius.toFixed(1)} + (rCode - 1.) * (${(outerRadius - innerRadius).toFixed(1)} / 4094.);
       float azimuth = (mod(data.g, 16.) * 256. + data.b) * (6.2831853 / 4095.);
-      float x = dot(screen, vec2(0.9961947, 0.0871557));
       // g=1/[u^t(1-Ωλ)], with Ω=r^(-3/2) and λ=-x sin(i).
-      float lambda = -0.9781476 * x;
+      float lambda = -${Math.sin(inclination).toFixed(8)} * screen.x;
       float g;
       if (r >= 6.) {
         g = sqrt(1. - 3. / r) / (1. - lambda / (r * sqrt(r)));
@@ -216,8 +215,10 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
         float kr = radialSign * sqrt(max(0., 1. - dot(screen, screen) * f / (r*r)));
         g = f / (sqrt(8./9.) - lambda * sqrt(12.) * f / (r*r) - kr * ur);
       }
-      vec3 radiance = diskEmission(r, azimuth, g, time, footprint);
-      float edge = 1. - smoothstep(21., 26., r);
+      // The plunging layer absorbs background light. Its modeled dissipation
+      // falls rapidly inside the innermost stable circular orbit.
+      vec3 radiance = diskEmission(r, azimuth, g, time, footprint) * smoothstep(5.5, 6.3, r);
+      float edge = 1. - smoothstep(22., ${outerRadius.toFixed(1)}, r);
       vec3 linear = 1. - exp(-radiance * 0.88);
       return vec4(linear * edge, edge);
     }
@@ -258,19 +259,17 @@ vec3 diskEmission(float r, float azimuth, float g, float time, float footprint) 
     }
     void main() {
       vec4 base = texture2D(source, uv);
-      vec3 glow = texture2D(halo, uv).rgb * .028;
+      // Layer the silhouette below near-side gas. Unlit pixels keep the
+      // capture region black even when the page's sky or disk bloom is bright.
+      float impact = length((uv - .5) * imageSize) * (60. / imageSize.x);
+      float halfPixel = 30. / imageSize.x;
+      float shadow = 1. - smoothstep(sqrt(27.) - halfPixel, sqrt(27.) + halfPixel, impact);
+      float lit = smoothstep(0., .015, max(base.r, max(base.g, base.b)));
+      vec3 glow = texture2D(halo, uv).rgb * (.028 * mix(1., lit, shadow));
       vec3 rgb = toSRGB(base.rgb / max(.001, base.a) + glow) * base.a
                + toSRGB(glow) * (1. - base.a);
-      // Premultiplied display RGB and the least extra coverage needed for
-      // optical bloom over the page's star field.
       float a = max(base.a, max(rgb.r, max(rgb.g, rgb.b)));
-      // A circular, opaque silhouette goes on after bloom. Measure both axes
-      // in pixels so wide canvases and mobile sprites preserve the same circle.
-      float pixelScale = 60. / imageSize.x;
-      float impact = length((uv - .5) * imageSize) * pixelScale;
-      float outside = smoothstep(sqrt(27.) - .5 * pixelScale,
-                                 sqrt(27.) + .5 * pixelScale, impact);
-      gl_FragColor = vec4(min(rgb, vec3(1.)) * outside, mix(1., min(a, 1.), outside));
+      gl_FragColor = vec4(min(rgb, vec3(1.)), max(shadow, min(a, 1.)));
     }`;
 
   function makeProgram(gl, fragment) {
