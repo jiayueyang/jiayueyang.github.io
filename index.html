@@ -114,10 +114,11 @@
       scroll-margin-top:120px; position:relative; overflow:hidden; transition:.3s;
     }
     section.container{
-      margin-block:clamp(1.5rem,3vw,2.75rem);
+      margin:clamp(1.5rem,3vw,2.75rem) auto;
       border-top:3px solid var(--accent-a);
     }
-    section.container :is(.en,.zh) > h3 ~ h3{
+    section.container .en > h3 ~ h3,
+    section.container .zh > h3 ~ h3{
       margin-top:1.75rem; padding-top:1rem; border-top:1px solid #d7cced;
     }
     section::before{
