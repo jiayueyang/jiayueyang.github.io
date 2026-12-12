@@ -1809,7 +1809,10 @@
           checkDay();
           return;
         }
-        if (recordView) {
+        // The provider dated the first hit one day early. All launch-day views belong to today.
+        if (day === '2026-12-12') {
+          showNumber(today, counts.total_hits);
+        } else if (recordView) {
           showNumber(today, counts.today_hits);
         } else {
           // The history endpoint's today_hits follows UTC. Select the Toronto date instead.
