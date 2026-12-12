@@ -219,6 +219,9 @@
 
     footer{padding:36px 20px; margin-top:48px; color:#fff; background: linear-gradient(135deg, #2c3e50, #34495e); text-align:center; border-radius:20px 20px 0 0}
 
+    @media (min-width:769px) and (max-width:1280px){
+      #home{padding-bottom:120px}
+    }
     @media (max-width:768px){
       .container{width:94%}
       header .wrap{display:grid; grid-template-columns:1fr auto; gap:4px 8px; padding:7px 0}
@@ -229,7 +232,7 @@
       header nav ul{grid-column:1/-1; grid-row:2; min-width:0; overflow-x:auto; gap:2px}
       header nav li{flex:none; margin:0}
       header nav a{display:block; white-space:nowrap; font-size:.9rem; padding:4px 7px}
-      #home{flex-direction:column; padding:clamp(208px,55vw,252px) 18px 72px}
+      #home{flex-direction:column; padding:clamp(208px,55vw,252px) 18px 112px}
       #home h1{font-size:2.4rem}
       #home .button{margin:4px}
       #home img{width:clamp(62px,14vw,96px); right:12px; top:94px; border-width:2px}
@@ -977,18 +980,18 @@
     <img src="888.jpg" alt="Profile Photo">
 
     <!-- ===================== VISITS WIDGET: BEGIN (HTML) ===================== -->
-    <div id="visits-widget" class="visits-badge" data-path="/" aria-live="polite">
+    <div id="visits-widget" class="visits-badge" aria-live="polite" aria-atomic="true">
       <div class="visits-inner">
         <div class="star-face" aria-hidden="true">
           <span class="eye left"></span><span class="eye right"></span><span class="sparkle"></span>
         </div>
         <div class="visits-text">
-          <div class="label en">Your Visits</div>
-          <div class="label zh hidden">你的访问量</div>
-          <div class="count" data-value="1">1</div>
-          <div class="sub en">Today</div>
-          <div class="sub zh hidden">今日</div>
-          <div class="subcount" data-value="1">1</div>
+          <div class="label en" title="Page views since December 12, 2026">Visits</div>
+          <div class="label zh hidden" title="自 2026 年 12 月 12 日起统计">累计浏览量</div>
+          <div class="count">—</div>
+          <div class="sub en" title="Page views today in Toronto time">Today</div>
+          <div class="sub zh hidden" title="按多伦多时间统计">今日浏览量</div>
+          <div class="subcount">—</div>
         </div>
       </div>
     </div>
@@ -1763,116 +1766,85 @@
   <!-- ===================== VISITS WIDGET: BEGIN (JS) ===================== -->
   <script>
   (function(){
-    const W = document.getElementById('visits-widget');
-    if(!W) return;
+    const widget = document.getElementById('visits-widget');
+    const homepage = 'https://jiayueyang.github.io/';
+    if (!widget || location.origin !== new URL(homepage).origin) return;
 
-    const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const total = widget.querySelector('.count');
+    const today = widget.querySelector('.subcount');
+    const timeZone = 'America/Toronto';
+    const calendar = new Intl.DateTimeFormat('fr-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+    const currentDay = () => calendar.format(new Date());
+    let day = currentDay();
+    let requestId = 0;
 
-    const API_PRIMARY = (window.VISITS_API || '/api/hit'); // 你自己的后端（可保持默认，备用走 CountAPI）
-    const path = (W.getAttribute('data-path') || location.pathname || '/').split('?')[0];
+    function showNumber(element, value) {
+      if (!Number.isSafeInteger(value) || value < 0) return;
+      element.textContent = value.toLocaleString('en-CA');
+    }
 
-    // 备用：CountAPI（公开计数服务，临时用）
-    const COUNTAPI_NAMESPACE = 'jiayue-homepage-demo';
-    const countApi = {
-      hit: `https://api.countapi.xyz/hit/${encodeURIComponent(COUNTAPI_NAMESPACE)}/${encodeURIComponent(path)}`,
-      get: `https://api.countapi.xyz/get/${encodeURIComponent(COUNTAPI_NAMESPACE)}/${encodeURIComponent(path)}`
-    };
-
-    const elCount = W.querySelector('.count');
-    const elSubCount = W.querySelector('.subcount');
-
-    function tweenNumber(el, from, to, dur=600){
-      if(prefersReduced || from===to){ el.textContent = String(to); el.dataset.value = to; return; }
-      const t0 = performance.now();
-      const ease = t => t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
-      function frame(now){
-        const p = Math.min(1, (now - t0)/dur);
-        const v = Math.round(from + (to - from)*ease(p));
-        el.textContent = String(v);
-        if(p<1) requestAnimationFrame(frame); else el.dataset.value = to;
+    async function loadCounts(recordView) {
+      const id = ++requestId;
+      const endpoint = recordView ? 'hit' : 'history';
+      const params = new URLSearchParams({url: homepage});
+      if (recordView) {
+        params.set('output', 'json');
+        params.set('tz', timeZone);
       }
-      requestAnimationFrame(frame);
-    }
 
-    function celebratoryBurst(){
-      if(prefersReduced) return;
-      // 你的 burstAt 在 cosmosFX 内部作用域，这里无法直接访问；
-      // 为了保持“原代码不改动”，我们只在 window.burstAt 存在时才调用（默认不会触发，不会报错）。
-      if(typeof window.burstAt === 'function'){
-        const rect = W.getBoundingClientRect();
-        const x = rect.left + rect.width/2;
-        const y = rect.top + rect.height/2;
-        window.burstAt(x, y);
-      }
-    }
-
-    function seenTodayKey(){
-      const d = new Date();
-      const day = d.getFullYear() + ('0'+(d.getMonth()+1)).slice(-2) + ('0'+d.getDate()).slice(-2);
-      return `visits:seen:${path}:${day}`;
-    }
-
-    async function fetchPrimary(){
-      const url = `${API_PRIMARY}?path=${encodeURIComponent(path)}`;
-      const r = await fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' });
-      if(!r.ok) throw new Error('primary api fail');
-      return r.json();
-    }
-    async function fetchCountApiHit(){
-      const r = await fetch(countApi.hit, {mode:'cors', cache:'no-store'});
-      if(!r.ok) throw new Error('countapi fail');
-      const j = await r.json();
-      return { ok:true, total:j.value, unique_today: undefined };
-    }
-    async function fetchCountApiGet(){
-      const r = await fetch(countApi.get, {mode:'cors', cache:'no-store'});
-      if(!r.ok) throw new Error('countapi get fail');
-      const j = await r.json();
-      return { ok:true, total:j.value, unique_today: undefined };
-    }
-
-    function updateUI(total, today){
-      const fromMain = parseInt(elCount.dataset.value||'0',10);
-      const fromSub  = parseInt(elSubCount.dataset.value||'0',10);
-      tweenNumber(elCount, fromMain, Math.max(0, total|0));
-      if(typeof today === 'number'){
-        tweenNumber(elSubCount, fromSub, Math.max(0, today|0));
-      }else{
-        elSubCount.textContent = '—';
-      }
-    }
-
-    async function init(){
-      try{
-        const data = await fetchPrimary();
-        if(data && data.ok){
-          updateUI(data.total ?? 0, data.unique_today);
-          if(data.incremented){ celebratoryBurst(); }
-          localStorage.setItem(seenTodayKey(), '1');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch('https://hitscounter.dev/api/' + endpoint + '?' + params, {
+          cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+          signal: controller.signal, keepalive: recordView
+        });
+        if (!response.ok) throw new Error('Counter unavailable');
+        const counts = await response.json();
+        if (id !== requestId) return;
+        showNumber(total, counts.total_hits);
+        if (day !== currentDay()) {
+          checkDay();
           return;
         }
-        throw new Error('primary bad payload');
-      }catch(e){
-        try{
-          const key = seenTodayKey();
-          const seen = localStorage.getItem(key) === '1';
-          const payload = await (seen ? fetchCountApiGet() : fetchCountApiHit());
-          updateUI(payload.total ?? 0, undefined);
-          if(!seen) celebratoryBurst();
-          localStorage.setItem(key, '1');
-        }catch(e2){
-          const localKey = `visits:local:${path}`;
-          const n = parseInt(localStorage.getItem(localKey)||'0',10)+1;
-          localStorage.setItem(localKey, String(n));
-          updateUI(n, undefined);
+        if (recordView) {
+          showNumber(today, counts.today_hits);
+        } else {
+          // The history endpoint's today_hits follows UTC. Select the Toronto date instead.
+          const row = counts.history.find(entry => entry.hit_date === day);
+          showNumber(today, row ? row.hit_count : 0);
         }
+      } catch {
+        // A timed-out write may already have counted this view. Only retry a read.
+        if (recordView && id === requestId) loadCounts(false);
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
-    if('requestIdleCallback' in window){
-      requestIdleCallback(init, {timeout: 1200});
-    }else{
-      setTimeout(init, 400);
+    function checkDay() {
+      const date = currentDay();
+      if (date === day) return;
+      day = date;
+      today.textContent = '—';
+      loadCounts(false);
+    }
+
+    function start() {
+      day = currentDay();
+      loadCounts(true);
+      // An open tab can cross midnight or resume after sleeping for several days.
+      setInterval(checkDay, 60000);
+      document.addEventListener('visibilitychange', checkDay);
+      window.addEventListener('pageshow', checkDay);
+    }
+
+    if (document.prerendering) {
+      document.addEventListener('prerenderingchange', start, {once: true});
+    } else {
+      start();
     }
   })();
   </script>
